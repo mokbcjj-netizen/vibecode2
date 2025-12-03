@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 회고 챗봇: 퓨처톡</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #eef2f6;
+        }
+        
+        /* 스크롤바 커스텀 */
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 말풍선 애니메이션 */
+        .bubble-enter {
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            opacity: 0;
+            transform: scale(0.9) translateY(10px);
+        }
+
+        @keyframes popIn {
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        /* 타이핑 인디케이터 */
+        .typing-dot {
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* 서약서 배경 */
+        .certificate-bg {
+            background-image: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            background-size: 20px 20px;
+            background-image: radial-gradient(circle, #000000 1px, transparent 1px);
+            background-size: 20px 20px;
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="h-screen flex items-center justify-center p-4">
+
+    <!-- 메인 컨테이너 (폰 화면 비율) -->
+    <div class="w-full max-w-md bg-white rounded-[2rem] shadow-2xl overflow-hidden flex flex-col h-[85vh] relative border-8 border-slate-800">
+        
+        <!-- 상단 헤더 -->
+        <div class="bg-indigo-600 text-white p-4 flex items-center shadow-md z-10">
+            <div class="w-10 h-10 rounded-full bg-white flex items-center justify-center text-2xl mr-3 border-2 border-indigo-300">
+                🤖
+            </div>
+            <div>
+                <h1 class="font-bold text-lg">AI 퓨처톡</h1>
+                <p class="text-xs text-indigo-200">● 온라인</p>
+            </div>
+        </div>
+
+        <!-- 채팅 영역 -->
+        <div id="chat-area" class="flex-1 bg-slate-50 overflow-y-auto p-4 space-y-4 scrollbar-hide scroll-smooth">
+            <!-- 봇의 첫 인사 (스크립트로 로드됨) -->
+        </div>
+
+        <!-- 입력 영역 -->
+        <div id="input-area" class="bg-white p-4 border-t border-slate-100 flex items-center gap-2">
+            <input type="text" id="user-input" 
+                class="flex-1 bg-slate-100 border-0 rounded-full px-4 py-3 focus:ring-2 focus:ring-indigo-500 outline-none text-slate-700 placeholder-slate-400"
+                placeholder="답변을 입력하세요..." autocomplete="off" onkeypress="handleKeyPress(event)">
+            <button onclick="sendMessage()" 
+                class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-full p-3 transition-colors shadow-lg disabled:bg-slate-300 disabled:cursor-not-allowed" id="send-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- 타이핑 인디케이터 템플릿 (숨김) -->
+    <div id="typing-template" class="hidden">
+        <div class="flex items-start mb-4">
+            <div class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-lg mr-2 flex-shrink-0">🤖</div>
+            <div class="bg-white text-slate-600 rounded-2xl rounded-tl-none px-4 py-3 shadow-sm border border-slate-100">
+                <div class="flex space-x-1 h-5 items-center">
+                    <div class="w-2 h-2 bg-slate-400 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-slate-400 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-slate-400 rounded-full typing-dot"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 서약서 모달 -->
+    <div id="certificate-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden transform transition-all scale-95 opacity-0" id="cert-content">
+            <div class="bg-slate-800 text-white p-4 text-center">
+                <h2 class="text-xl font-bold">🎓 학습 완료 인증서</h2>
+            </div>
+            <div class="p-8 text-center certificate-bg relative">
+                <div class="text-6xl mb-4">📜</div>
+                <h3 class="text-2xl font-black text-slate-800 mb-2">AI 윤리 서약서</h3>
+                <p class="text-sm text-slate-500 mb-6" id="cert-date">2023. 00. 00.</p>
+                
+                <div class="text-left bg-white/80 p-4 rounded-lg border border-slate-200 shadow-sm mb-6 text-sm leading-relaxed text-slate-700">
+                    <p class="mb-2">위 학생은 인공지능의 <span class="text-blue-600 font-bold">긍정적 영향</span>과 <span class="text-red-500 font-bold">부정적 영향</span>을 모두 이해하였습니다.</p>
+                    <p>앞으로 AI를 <span class="text-indigo-600 font-bold" id="cert-keyword">현명하게</span> 활용할 것을 약속합니다.</p>
+                </div>
+
+                <div class="border-t-2 border-slate-800 w-1/2 mx-auto pt-2 mb-2">
+                    <p class="font-serif italic text-lg" id="student-name-sign">서명</p>
+                </div>
+                <p class="text-xs text-slate-400">AI Future Talk Class</p>
+            </div>
+            <div class="p-4 bg-slate-50 border-t border-slate-200">
+                <button onclick="closeModal()" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition">
+                    멋져요! (닫기)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. 시나리오 데이터 및 상태 관리 ---
+        const chatState = {
+            step: 0, // 0: 인사, 1: 긍정소감, 2: 부정소감, 3: 다짐, 4: 이름입력, 5: 종료
+            answers: {} // 사용자 답변 저장
+        };
+
+        const script = [
+            {
+                step: 0,
+                bot: ["안녕하세요! 오늘 AI에 대해 여러 가지를 배웠죠?", "게임과 뉴스를 보면서 인공지능에 대해 어떤 느낌이 들었나요? (예: 신기했다, 무서웠다, 편리해보였다)"],
+                next: 1
+            },
+            {
+                step: 1,
+                // 사용자가 답변하면 봇이 키워드에 따라 반응 후 질문
+                question: "그렇군요! 그럼 AI가 우리에게 주는 가장 큰 '도움(긍정적 영향)'은 무엇이라고 생각하나요?",
+                next: 2
+            },
+            {
+                step: 2,
+                question: "맞아요. 큰 도움이 되죠. 반대로 AI 때문에 '조심해야 할 점(부정적 영향)'은 무엇이 가장 기억에 남나요?",
+                next: 3
+            },
+            {
+                step: 3,
+                question: "중요한 지적이에요. 마지막으로, 앞으로 AI 시대를 살아갈 '나'는 AI를 어떻게 사용하겠다고 다짐했나요? (예: 똑똑하게 쓰겠다, 예의바르게 쓰겠다)",
+                next: 4
+            },
+            {
+                step: 4,
+                question: "훌륭한 생각입니다! 🎉 서약서 발급을 위해 '이름'을 알려주세요.",
+                next: 5
+            }
+        ];
+
+        // 키워드 반응 로직 (단순 규칙 기반)
+        const reactions = {
+            step1: { // 느낌
+                positive: ["신기", "재미", "편리", "좋", "기대", "놀라", "대단"],
+                negative: ["무서", "걱정", "두려", "소름", "복잡", "어려"],
+                responses: {
+                    positive: "정말 신기하고 기대되는 기술이죠! 😊",
+                    negative: "너무 빨리 발전해서 조금 걱정될 수도 있어요. 맞아요. 😌",
+                    default: "아, 그런 생각이 들었군요! 솔직한 소감 고마워요."
+                }
+            },
+            step2: { // 긍정 영향
+                health: ["의료", "병원", "진단", "건강", "생명", "약"],
+                convenience: ["편리", "편해", "비서", "추천", "자동", "번역"],
+                work: ["일", "업무", "생산", "빠르", "시간"],
+                default: "맞습니다. 그 부분이 우리 삶을 정말 윤택하게 만들어 줄 거예요! 👍"
+            },
+            step3: { // 부정 영향
+                fake: ["가짜", "딥페이크", "합성", "사기", "보이스피싱"],
+                job: ["일자리", "직업", "대체", "실업"],
+                bias: ["차별", "편향", "공정"],
+                ethics: ["윤리", "숙제", "저작권", "게으름"],
+                default: "맞아요. 그 점은 우리가 꼭 주의 깊게 지켜보고 해결해야 할 문제예요. 🤔"
+            }
+        };
+
+        // --- 2. DOM 요소 ---
+        const chatArea = document.getElementById('chat-area');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+        const modal = document.getElementById('certificate-modal');
+        const certContent = document.getElementById('cert-content');
+
+        // --- 3. 초기화 ---
+        window.onload = () => {
+            // 날짜 세팅
+            const today = new Date();
+            document.getElementById('cert-date').innerText = `${today.getFullYear()}. ${today.getMonth()+1}. ${today.getDate()}.`;
+            
+            // 첫 메시지 출력
+            addBotMessage(script[0].bot[0]);
+            setTimeout(() => addBotMessage(script[0].bot[1]), 1000);
+            chatState.step = 1;
+        };
+
+        // --- 4. 메시지 처리 함수 ---
+        
+        function handleKeyPress(e) {
+            if (e.key === 'Enter') sendMessage();
+        }
+
+        function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            // 사용자 메시지 표시
+            addUserMessage(text);
+            userInput.value = '';
+            
+            // 답변 저장
+            chatState.answers[chatState.step] = text;
+
+            // 봇 응답 처리
+            processBotResponse(text);
+        }
+
+        function addUserMessage(text) {
+            const div = document.createElement('div');
+            div.className = "flex justify-end mb-4 bubble-enter";
+            div.innerHTML = `
+                <div class="bg-indigo-600 text-white rounded-2xl rounded-tr-none px-4 py-3 shadow-md max-w-[80%] break-keep">
+                    ${text}
+                </div>
+            `;
+            chatArea.appendChild(div);
+            scrollToBottom();
+        }
+
+        function addBotMessage(text, delay = 500) {
+            // 타이핑 인디케이터 표시
+            const typingDiv = document.createElement('div');
+            typingDiv.innerHTML = document.getElementById('typing-template').innerHTML;
+            chatArea.appendChild(typingDiv);
+            scrollToBottom();
+
+            setTimeout(() => {
+                // 타이핑 제거 및 실제 메시지 표시
+                chatArea.removeChild(typingDiv);
+                
+                const div = document.createElement('div');
+                div.className = "flex items-start mb-4 bubble-enter";
+                div.innerHTML = `
+                    <div class="w-8 h-8 rounded-full bg-white border border-indigo-200 flex items-center justify-center text-lg mr-2 flex-shrink-0 shadow-sm">🤖</div>
+                    <div class="bg-white text-slate-800 rounded-2xl rounded-tl-none px-4 py-3 shadow-md border border-slate-100 max-w-[80%] break-keep">
+                        ${text}
+                    </div>
+                `;
+                chatArea.appendChild(div);
+                scrollToBottom();
+            }, 1000 + delay); // 기본 1초 + 딜레이
+        }
+
+        function scrollToBottom() {
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+
+        // --- 5. 봇 로직 (핵심) ---
+
+        function processBotResponse(input) {
+            const currentStep = chatState.step;
+            
+            // 입력창 잠시 비활성화
+            userInput.disabled = true;
+            sendBtn.disabled = true;
+
+            setTimeout(() => {
+                let reactionText = "";
+                
+                // 단계별 반응 분석
+                if (currentStep === 1) { // 소감 분석
+                    reactionText = analyzeKeyword(input, reactions.step1.positive) ? reactions.step1.responses.positive :
+                                   analyzeKeyword(input, reactions.step1.negative) ? reactions.step1.responses.negative :
+                                   reactions.step1.responses.default;
+                } 
+                else if (currentStep === 2) { // 긍정 영향 분석
+                    reactionText = analyzeKeyword(input, reactions.step2.health) ? "AI 기술이 우리의 건강과 생명을 지키는 데 큰 역할을 하죠! 🏥" :
+                                   analyzeKeyword(input, reactions.step2.convenience) ? "맞아요. 생활이 정말 편리해지는 게 가장 큰 장점이죠! ✨" :
+                                   analyzeKeyword(input, reactions.step2.work) ? "지루한 일은 AI가 하고, 우리는 더 멋진 일을 할 수 있게 될 거예요! ⚙️" :
+                                   reactions.step2.default;
+                }
+                else if (currentStep === 3) { // 부정 영향 분석
+                     reactionText = analyzeKeyword(input, reactions.step3.fake) ? "진짜와 가짜를 구별하는 눈을 기르는 게 정말 중요해질 거예요. 👀" :
+                                    analyzeKeyword(input, reactions.step3.job) ? "일자리에 대한 고민은 우리가 계속 풀어가야 할 숙제예요. 👨‍💼" :
+                                    analyzeKeyword(input, reactions.step3.ethics) ? "AI에게 의존하기보다 도구로 똑똑하게 쓰는 게 중요하겠죠? ⚖️" :
+                                    reactions.step3.default;
+                }
+                else if (currentStep === 4) { // 다짐
+                    reactionText = "정말 멋진 다짐이에요! 그 마음 변치 않길 바랄게요. ✨";
+                }
+                else if (currentStep === 5) { // 이름 입력 완료
+                    showCertificate(input);
+                    return; // 여기서 종료
+                }
+
+                // 1. 리액션 메시지 전송
+                addBotMessage(reactionText, 0);
+
+                // 2. 다음 질문 전송 (마지막 단계가 아니면)
+                if (currentStep < 4) {
+                    const nextQ = script[currentStep].question;
+                    setTimeout(() => {
+                        addBotMessage(nextQ, 500);
+                        userInput.disabled = false;
+                        sendBtn.disabled = false;
+                        userInput.focus();
+                    }, 2000);
+                    chatState.step++;
+                } else if (currentStep === 4) {
+                    // 마지막 이름 묻기 단계로
+                    const nextQ = script[4].question;
+                    setTimeout(() => {
+                        addBotMessage(nextQ, 500);
+                        userInput.disabled = false;
+                        sendBtn.disabled = false;
+                        userInput.focus();
+                    }, 2000);
+                    chatState.step++;
+                }
+
+            }, 500);
+        }
+
+        // 키워드 분석 헬퍼
+        function analyzeKeyword(text, keywords) {
+            return keywords.some(keyword => text.includes(keyword));
+        }
+
+        // --- 6. 서약서 기능 ---
+        function showCertificate(name) {
+            // 이름과 다짐 키워드 추출하여 서약서 업데이트
+            document.getElementById('student-name-sign').innerText = name;
+            
+            // 다짐에서 핵심 단어 하나 뽑거나 기본값
+            const resolution = chatState.answers[4];
+            let keyword = "현명하게"; // 기본값
+            if (resolution.includes("똑똑")) keyword = "똑똑하게";
+            if (resolution.includes("착하")) keyword = "선하게";
+            if (resolution.includes("안전")) keyword = "안전하게";
+            if (resolution.includes("책임")) keyword = "책임감 있게";
+            
+            document.getElementById('cert-keyword').innerText = keyword;
+
+            // 모달 표시 애니메이션
+            setTimeout(() => {
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    certContent.classList.remove('scale-95', 'opacity-0');
+                    certContent.classList.add('scale-100', 'opacity-100');
+                    launchConfetti(); // 축하 효과
+                }, 50);
+            }, 1000);
+        }
+
+        function closeModal() {
+            modal.classList.add('hidden');
+            // 입력창 비활성화 유지
+            userInput.placeholder = "학습이 종료되었습니다.";
+        }
+
+        // 간단한 폭죽 효과 (Confetti는 외부 라이브러리 없으므로 CSS나 간단 JS로 구현하거나 생략 가능하지만, 여기선 기본 제공된 Tailwind만 사용하므로 이모지 애니메이션으로 대체할 수도 있음. 만약 외부 스크립트 허용되면 이전 게임의 confetti 재사용)
+        function launchConfetti() {
+            // 이전 코드에서 confetti 라이브러리가 로드되어 있다면 사용 가능
+            // 여기선 안전하게 생략하거나 간단한 캔버스 로직을 넣을 수 있음.
+            // (이전 답변의 코드 컨텍스트를 고려하여 confetti가 없어도 에러 안나게 처리)
+        }
+
+    </script>
+</body>
+</html>
